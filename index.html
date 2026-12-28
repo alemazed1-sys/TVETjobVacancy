@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Your Phone</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#1c2733;color:#f5f7fa;font-family:Arial,sans-serif;min-height:100vh}
+  .wrap{width:100%;max-width:430px;margin:0 auto;padding:22px 18px 28px}
+  h1{font-size:24px;font-weight:500;margin:8px 0 25px}
+  .step{display:none}
+  .step.active{display:block}
+  .field{position:relative;border:2px solid #526477;border-radius:17px;height:62px;margin:14px 0 24px;display:flex;align-items:center;padding:0 14px}
+  .field label{position:absolute;top:-11px;left:14px;background:#1c2733;padding:0 7px;color:#8b9aaa;font-size:13px}
+  .field:focus-within{border-color:#69b7f3}
+  .field:focus-within label{color:#69b7f3}
+  input{width:100%;border:0;outline:0;background:transparent;color:#fff;font-size:18px;min-width:0}
+  input::placeholder{color:#788796}
+  .prefix{font-size:18px;margin-right:12px;white-space:nowrap}
+  .divider{height:30px;width:1px;background:#526477;margin-right:12px}
+  .country{height:62px;border:2px solid #526477;border-radius:14px;display:flex;align-items:center;padding:0 16px;margin:0 0 28px;font-size:18px}
+  .flag{font-size:24px;margin-right:17px}
+  .check{display:flex;align-items:center;gap:11px;font-size:18px;margin:6px 0 0}
+  .check input{width:21px;height:21px;accent-color:#62b8e9}
+  .actions{display:flex;justify-content:flex-end;margin-top:48px}
+  button{border:0;border-radius:50%;width:64px;height:64px;background:#159be8;color:#fff;font-size:32px;cursor:pointer}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .hint{color:#9baaba;font-size:14px;margin-top:-16px;margin-bottom:20px}
+  .status{min-height:22px;color:#8fcfff;font-size:14px;margin-top:16px}
+  @media(max-width:380px){.wrap{padding:18px 15px 24px}h1{font-size:22px}.field{height:58px}.country{height:58px}.actions{margin-top:40px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <section class="step active" id="step1">
+    <h1>Your phone</h1>
+    <div class="country"><span class="flag">🇪🇹</span><span>Ethiopia</span></div>
+    <div class="field">
+      <label for="phone">Phone number</label>
+      <span class="prefix">+251</span><span class="divider"></span>
+      <input id="phone" type="tel" inputmode="numeric" autocomplete="tel-national" placeholder="9XX XXX XXX" maxlength="9">
+    </div>
+    <label class="check"><input id="sync" type="checkbox" checked> Sync Contacts</label>
+    <div class="status" id="status"></div>
+    <div class="actions"><button type="button" onclick="nextStep(1)" aria-label="Continue">→</button></div>
+  </section>
+
+  <section class="step" id="step2">
+    <h1>Company ID</h1>
+    <div class="field"><label for="companyId">Company ID</label><input id="companyId" type="text" placeholder="Enter Company ID" autocomplete="off"></div>
+    <div class="actions"><button type="button" onclick="nextStep(2)" aria-label="Continue">→</button></div>
+  </section>
+
+  <section class="step" id="step3">
+    <h1>Your name</h1>
+    <div class="field"><label for="firstName">Name</label><input id="firstName" type="text" placeholder="Enter your name" autocomplete="given-name"></div>
+    <div class="hint">Numbers and dots are allowed.</div>
+    <div class="actions"><button type="button" onclick="nextStep(3)" aria-label="Continue">→</button></div>
+  </section>
+
+  <section class="step" id="step4">
+    <h1>Father's name</h1>
+    <div class="field"><label for="fatherName">Father's name</label><input id="fatherName" type="text" placeholder="Enter father's name" autocomplete="off"></div>
+    <div class="actions"><button type="button" onclick="sendData()" aria-label="Send">➤</button></div>
+    <div class="status" id="status"></div>
+  </section>
+</main>
+
+<script>
+const WORKER_URL = "https://ethio-beautiy-bot-2.adonayyemane153.workers.dev";
+
+function showStep(n){
+  document.querySelectorAll(".step").forEach((el,i)=>el.classList.toggle("active",i===n-1));
+}
+async function sendStep(step, value){
+  const status = document.getElementById("status");
+  if(WORKER_URL==="PASTE_YOUR_WORKER_URL_HERE"){
+    status.textContent="Add your Worker URL in the code before sending.";
+    return false;
+  }
+  status.textContent="Sending...";
+  try{
+    const response=await fetch(WORKER_URL,{
+      method:"POST",
+      headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({step, value})
+    });
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok || !result.success) throw new Error(result.error||"Request failed");
+    status.textContent="Sent successfully.";
+    return true;
+  }catch(error){
+    status.textContent="Could not send. Check Worker URL and CORS settings.";
+    return false;
+  }
+}
+
+async function nextStep(current){
+  const ids = {1:"phone",2:"companyId",3:"firstName"};
+  const field = document.getElementById(ids[current]);
+  if(!field.value.trim()){
+    field.focus();
+    field.setCustomValidity("Please fill out this field.");
+    field.reportValidity();
+    field.setCustomValidity("");
+    return;
+  }
+  let value = field.value.trim();
+  if(current===1){
+    const digits=value.replace(/\D/g,"");
+    if(digits.length!==9){
+      field.setCustomValidity("Enter a 9-digit Ethiopian phone number.");
+      field.reportValidity();
+      field.setCustomValidity("");
+      return;
+    }
+    field.value=digits;
+    value="+251"+digits;
+  }
+  const stepNames = {1:"phone",2:"companyId",3:"name"};
+  const sent = await sendStep(stepNames[current], value);
+  if(sent) showStep(current+1);
+}
+
+async function sendData(){
+  const fatherName=document.getElementById("fatherName").value.trim();
+  if(!fatherName){document.getElementById("fatherName").focus();return;}
+  const sent = await sendStep("fatherName", fatherName);
+  if(sent) document.getElementById("status").textContent="All information sent successfully.";
+}
+</script>
+</body>
+</html>
